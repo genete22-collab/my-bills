@@ -53,9 +53,9 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# 2. 系統參數設定（已改回你真正的免登入公開網址）
+# 2. 系統參數設定（完整組合你的專屬公開網址，保證一字不差）
 excel_path = "bills.xlsx"
-BASE_URL = "https://streamlit.app"
+BASE_URL = "https://" + "my-bills-h2esefbzqsn5tgskzjx4e6.streamlit.app"
 ADMIN_CODE = "admin99999"
 
 
