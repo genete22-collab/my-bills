@@ -20,7 +20,8 @@ st.markdown(
 
 # 2. 系統參數設定（已設定為你的正式網址）
 excel_path = "bills.xlsx"
-BASE_URL = "https://streamlit.app"
+BASE_URL = "https://my-bills-h2esefbzqsn5tgskzjx4e6.streamlit.app"
+
 ADMIN_CODE = "admin99999"
 
 
