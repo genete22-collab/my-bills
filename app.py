@@ -53,7 +53,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# 2. 系統參數設定
+# 2. 系統參數設定（已改回你真正的免登入公開網址）
 excel_path = "bills.xlsx"
 BASE_URL = "https://streamlit.app"
 ADMIN_CODE = "admin99999"
@@ -73,10 +73,8 @@ def get_fixed_code(customer_name):
 # 智慧清理與格式化 Excel 表格
 # ==========================================
 def format_bill_html(excel_file, sheet_name):
-    # 先不指定表頭完整讀取，避免合併儲存格或上方備註把欄位搞亂
     raw_df = pd.read_excel(excel_file, sheet_name=sheet_name, header=None)
     raw_df = raw_df.replace(r"^\s*$", pd.NA, regex=True)
-    # 刪除全空白的列與欄
     raw_df = raw_df.dropna(how="all", axis=0).dropna(how="all", axis=1)
 
     if raw_df.empty:
@@ -92,7 +90,7 @@ def format_bill_html(excel_file, sheet_name):
             header_idx = idx
             break
 
-    # 若表頭列上方還有單行抬頭備註（例如日期或公司名），保留下來顯示在上方
+    # 若表頭列上方還有單行抬頭備註，保留下來顯示在上方
     top_notes = []
     for idx in range(header_idx):
         vals = [str(v).strip() for v in raw_df.iloc[idx].dropna().tolist()]
@@ -107,14 +105,15 @@ def format_bill_html(excel_file, sheet_name):
     data_df.columns = headers
     data_df = data_df.dropna(how="all", axis=0).reset_index(drop=True)
 
-    # 嘗試計算統計參考金額（若有金額、小計、總計欄位）
+    # 嘗試計算統計參考金額
     summary_amount = None
     amount_cols = [
-        c for c in data_df.columns if any(k in str(c) for k in ["金額", "小計", "總計"])
+        c
+        for c in data_df.columns
+        if any(k in str(c) for k in ["金額", "小計", "總計"])
     ]
     if amount_cols:
         target_col = amount_cols[-1]
-        # 過濾掉包含「總計」或「合計」文字的列，避免重複加總
         mask = ~data_df.apply(
             lambda r: r.astype(str).str.contains("總計|合計|小計").any(), axis=1
         )
@@ -132,24 +131,25 @@ def format_bill_html(excel_file, sheet_name):
         )
 
     html_parts.append("<div class='bill-table-wrapper'><table class='bill-table'>")
-    # 表頭
     html_parts.append("<thead><tr>")
     for h in headers:
         html_parts.append(f"<th>{h}</th>")
     html_parts.append("</tr></thead>")
 
-    # 內容列（數字靠右對齊、文字靠左對齊、純整數去掉多餘小數點 .0）
     html_parts.append("<tbody>")
     for _, row in data_df.iterrows():
         is_total_row = row.astype(str).str.contains("總計|合計").any()
-        row_style = " style='font-weight: bold; background-color: #fef9c3;'" if is_total_row else ""
+        row_style = (
+            " style='font-weight: bold; background-color: #fef9c3;'"
+            if is_total_row
+            else ""
+        )
         html_parts.append(f"<tr{row_style}>")
         for val in row:
             if pd.isna(val):
                 cell_text = ""
                 align = "left"
             elif isinstance(val, (int, float)):
-                # 如果是整數（例如 150.0），去掉 .0 並加上千分位逗號
                 if float(val).is_integer():
                     cell_text = f"{int(val):,}"
                 else:
@@ -157,7 +157,6 @@ def format_bill_html(excel_file, sheet_name):
                 align = "right"
             else:
                 cell_text = str(val).strip()
-                # 嘗試判斷字串是否為純數字
                 try:
                     num = float(cell_text.replace(",", ""))
                     if num.is_integer():
@@ -188,7 +187,9 @@ try:
     # 情況 1：管理員模式 (?id=admin99999)
     if query_id == ADMIN_CODE:
         st.title("🛠️ 管理員後台：客戶帳單網址清單")
-        st.info("以下網址已固定綁定客戶名稱，以後更新 Excel 帳單時網址永久不變，可直接複製傳送：")
+        st.info(
+            "以下網址已固定綁定客戶名稱，以後更新 Excel 帳單時網址永久不變，可直接複製傳送："
+        )
 
         link_data = [
             {
