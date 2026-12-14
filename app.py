@@ -1,1 +1,1 @@
-BASE_URL = "http://localhost:8501"
+BASE_URL = "https://streamlit.app"
