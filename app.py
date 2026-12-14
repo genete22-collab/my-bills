@@ -1,4 +1,3 @@
-import glob
 import hashlib
 import os
 import openpyxl
@@ -33,15 +32,20 @@ def get_fixed_code(customer_name):
     return str((hash_num % 9000000000) + 1000000000)
 
 def scan_all_bill_files():
-    files = [f for f in glob.glob("*弟*.xlsx") if not os.path.basename(f).startswith("~$")]
-    files.sort(key=lambda x: os.path.splitext(os.path.basename(x))[0], reverse=True)
-    if not files and os.path.exists("bills.xlsx"):
-        files = ["bills.xlsx"]
+    # 自動抓取資料夾內所有 .xlsx 檔案（不限大小寫，排除暫存檔）
+    all_xlsx = [
+        f for f in os.listdir(".")
+        if f.lower().endswith(".xlsx") and not f.startswith("~$")
+    ]
+    # 若有包含「弟」字的檔案優先使用；否則使用全部 Excel 檔
+    brother_files = [f for f in all_xlsx if "弟" in f]
+    files = brother_files if brother_files else all_xlsx
+    files.sort(key=lambda x: os.path.splitext(x)[0], reverse=True)
 
     date_to_file = {}
     all_customers = []
     for f in files:
-        date_label = os.path.splitext(os.path.basename(f))[0]
+        date_label = os.path.splitext(f)[0]
         date_to_file[date_label] = f
         try:
             wb = openpyxl.load_workbook(f, read_only=True)
@@ -129,7 +133,7 @@ def format_bill_html(excel_file, sheet_name):
 try:
     date_to_file, all_customers = scan_all_bill_files()
     if not date_to_file:
-        st.warning("⚠️ 目前尚未上傳任何帳單檔案（例如：1010弟.xlsx、1011弟.xlsx）。")
+        st.warning("⚠️ 目前尚未上傳任何帳單檔案。")
         st.stop()
 
     user_to_code = {name: get_fixed_code(name) for name in all_customers}
@@ -139,8 +143,6 @@ try:
     if query_id == ADMIN_CODE:
         st.title("🛠️ 管理員後台：客戶帳單網址清單")
         st.success(f"目前系統已自動載入 **{len(date_to_file)}** 天的帳單檔案：{', '.join(date_to_file.keys())}")
-        st.info("以下網址已固定綁定客戶名稱，以後新增不同日期的「xx弟.xlsx」檔案，客戶用同一組網址就能查看所有天數：")
-
         link_data = [
             {"客戶名稱": name, "固定代碼": code, "帳單連結（直接複製）": f"{BASE_URL}/?id={code}"}
             for name, code in user_to_code.items()
@@ -178,21 +180,20 @@ try:
         if not customer_available_dates:
             st.info("目前尚無您的帳單資料。")
         else:
-            selected_date = st.selectbox("📅 請選擇要查看的帳單日期：", customer_available_dates, index=0)
-            st.divider()
-
-            target_file = date_to_file[selected_date]
-            table_html, summary_info, row_count = format_bill_html(target_file, customer_name)
-
-            if summary_info:
-                col_name, total_val = summary_info
-                col1, col2 = st.columns(2)
-                col1.metric(f"{selected_date} 明細筆數", f"{row_count} 筆")
-                col2.metric(f"{selected_date} 統計參考 ({col_name})", f"NT$ {total_val:,.0f}")
-                st.write("")
-
-            if table_html:
-                st.markdown(table_html, unsafe_allow_html=True)
+            # 改用橫向分頁籤，讓客人一眼就看到所有日期並直接點擊切換
+            date_tabs = st.tabs([f"📅 {d}" for d in customer_available_dates])
+            for tab, d_label in zip(date_tabs, customer_available_dates):
+                with tab:
+                    target_file = date_to_file[d_label]
+                    table_html, summary_info, row_count = format_bill_html(target_file, customer_name)
+                    if summary_info:
+                        col_name, total_val = summary_info
+                        col1, col2 = st.columns(2)
+                        col1.metric(f"{d_label} 明細筆數", f"{row_count} 筆")
+                        col2.metric(f"{d_label} 統計參考 ({col_name})", f"NT$ {total_val:,.0f}")
+                        st.write("")
+                    if table_html:
+                        st.markdown(table_html, unsafe_allow_html=True)
 
     else:
         st.warning("⚠️ 無法顯示帳單內容")
