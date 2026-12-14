@@ -18,7 +18,8 @@ st.markdown(
 )
 
 excel_path = "bills.xlsx"  # 你的帳單 Excel 檔名
-BASE_URL = "https://streamlit.app"  # 已更新為你的正式網址
+BASE_URL = "https://my-bills-h2esefbzqsn5tgskzjx4e6.streamlit.app"
+  # 已更新為你的正式網址
 ADMIN_CODE = "admin99999"  # 管理員專屬代碼，輸入 ?id=admin99999 可看全部與複製連結
 
 
