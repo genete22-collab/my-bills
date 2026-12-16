@@ -6,18 +6,53 @@ import streamlit as st
 
 st.set_page_config(page_title="帳單明細", page_icon="🧾", layout="wide")
 
+# 針對 Android 與 iPhone 雙平台優化：強制表格符合螢幕 100% 寬度、自動換行、不需左右滑動
 st.markdown(
     """
     <style>
-    .main { font-family: "Microsoft JhengHei", "PingFang TC", sans-serif; }
-    .block-container { padding-top: 1.5rem; padding-bottom: 2rem; padding-left: 1rem; padding-right: 1rem; max-width: 100%; }
-    .stMetric { background-color: #f8f9fa; padding: 12px 15px; border-radius: 8px; border-left: 4px solid #0068c9; }
-    .bill-table-wrapper { width: 100%; overflow-x: auto; border: 1px solid #e0e0e0; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
-    .bill-table { width: 100%; border-collapse: collapse; font-size: 15px; background-color: #ffffff; white-space: nowrap; }
-    .bill-table th { background-color: #f1f5f9; color: #1e293b; font-weight: 600; padding: 10px 14px; border-bottom: 2px solid #cbd5e1; text-align: center; }
-    .bill-table td { padding: 9px 14px; border-bottom: 1px solid #e2e8f0; color: #334155; }
+    .main { font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif; }
+    .block-container { padding-top: 1.2rem; padding-bottom: 2rem; padding-left: 0.6rem; padding-right: 0.6rem; max-width: 100%; }
+    .stMetric { background-color: #f8f9fa; padding: 10px 12px; border-radius: 8px; border-left: 4px solid #0068c9; }
+    
+    /* 電腦與平板預設表格樣式 */
+    .bill-table-wrapper {
+        width: 100%;
+        overflow-x: auto;
+        border: 1px solid #e0e0e0;
+        border-radius: 8px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .bill-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 15px;
+        background-color: #ffffff;
+        table-layout: auto;
+    }
+    .bill-table th {
+        background-color: #f1f5f9;
+        color: #1e293b;
+        font-weight: 600;
+        padding: 10px 10px;
+        border-bottom: 2px solid #cbd5e1;
+        text-align: center;
+    }
+    .bill-table td {
+        padding: 9px 10px;
+        border-bottom: 1px solid #e2e8f0;
+        color: #334155;
+        word-break: break-word;
+    }
     .bill-table tr:nth-child(even) { background-color: #f8fafc; }
     .bill-table tr:hover { background-color: #f1f5f9; }
+
+    /* 手機窄螢幕專屬優化（解決 Android 螢幕寬度不足需左右滑動問題） */
+    @media (max-width: 640px) {
+        .block-container { padding-left: 0.3rem; padding-right: 0.3rem; }
+        .bill-table { font-size: 13px; }
+        .bill-table th { padding: 7px 4px; font-size: 12px; white-space: normal; }
+        .bill-table td { padding: 7px 4px; font-size: 13px; white-space: normal; line-height: 1.3; }
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -32,12 +67,10 @@ def get_fixed_code(customer_name):
     return str((hash_num % 9000000000) + 1000000000)
 
 def scan_all_bill_files():
-    # 自動抓取資料夾內所有 .xlsx 檔案（不限大小寫，排除暫存檔）
     all_xlsx = [
         f for f in os.listdir(".")
         if f.lower().endswith(".xlsx") and not f.startswith("~$")
     ]
-    # 若有包含「弟」字的檔案優先使用；否則使用全部 Excel 檔
     brother_files = [f for f in all_xlsx if "弟" in f]
     files = brother_files if brother_files else all_xlsx
     files.sort(key=lambda x: os.path.splitext(x)[0], reverse=True)
@@ -125,7 +158,9 @@ def format_bill_html(excel_file, sheet_name):
                     align = "right"
                 except ValueError:
                     align = "left"
-            html_parts.append(f"<td style='text-align: {align};'>{cell_text}</td>")
+            # 數字欄位保持不折行，避免金額被切斷成兩行；文字欄位自動折行
+            nowrap_style = "white-space: nowrap;" if align == "right" else ""
+            html_parts.append(f"<td style='text-align: {align}; {nowrap_style}'>{cell_text}</td>")
         html_parts.append("</tr>")
     html_parts.append("</tbody></table></div>")
     return "".join(html_parts), summary_amount, len(data_df)
@@ -180,7 +215,6 @@ try:
         if not customer_available_dates:
             st.info("目前尚無您的帳單資料。")
         else:
-            # 改用橫向分頁籤，讓客人一眼就看到所有日期並直接點擊切換
             date_tabs = st.tabs([f"📅 {d}" for d in customer_available_dates])
             for tab, d_label in zip(date_tabs, customer_available_dates):
                 with tab:
